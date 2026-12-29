@@ -31,4 +31,6 @@ On your own website the log does not sync between devices. That needs a login an
 
 ## Put it online
 
-Connect this repository to Cloudflare Pages or Netlify with build command `npm run build` and output folder `dist`.
+Every push to `main` is tested, built and published to GitHub Pages. In the repository's Settings > Pages, Source must be **GitHub Actions**. "Deploy from a branch" serves the unbuilt source, which stays on "Opening your log…".
+
+Cloudflare Pages or Netlify work too: build command `npm run build`, output folder `dist`.
