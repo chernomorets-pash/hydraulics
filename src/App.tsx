@@ -1,24 +1,25 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ClockActions } from './components/Clock'
 import { JobDetail } from './components/JobDetail'
 import { JobForm } from './components/JobForm'
-import { JobList } from './components/JobList'
-import { Symbol } from './components/Symbol'
+import { Log } from './components/Log'
+import { OpenJobs } from './components/OpenJobs'
 import { draftFromJob, jobFromDraft, newDraft, type Draft } from './domain/draft'
-import { COMPONENTS, guessRecord, localDate, type Component, type Job } from './domain/job'
-import { filterJobs, type Filters } from './domain/search'
+import { jobTitle, localDate, sameWorkOrder, type Job } from './domain/job'
+import { completeWork, formatDuration, isRunning, pauseWork, switchTo, workedMs, workedToday } from './domain/time'
 import { jobsToImport, parseBackup, toBackup, toCsv } from './domain/transfer'
 import { dropDraft, loadDraft } from './storage/drafts'
 import type { JobStore } from './storage/store'
+import { useNow } from './useNow'
 import { go, useRoute } from './useRoute'
 
-const NO_FILTERS: Filters = { text: '', component: '', status: '' }
+const unique = (values: string[]) => [...new Set(values.filter(Boolean))].sort()
 
 export function App({ store }: { store: JobStore }) {
   const route = useRoute()
   const [jobs, setJobs] = useState<Job[] | null>(null)
   const [failure, setFailure] = useState('')
   const [message, setMessage] = useState('')
-  const [filters, setFilters] = useState(NO_FILTERS)
 
   useEffect(() => store.subscribe((next) => {
     setJobs(next)
@@ -31,30 +32,55 @@ export function App({ store }: { store: JobStore }) {
     return () => clearTimeout(timer)
   }, [message])
 
-  const shown = useMemo(() => filterJobs(jobs ?? [], filters), [jobs, filters])
-  const machines = useMemo(() => [...new Set((jobs ?? []).map((j) => j.machine))].sort(), [jobs])
-  const counts = useMemo(() => {
-    const c: Partial<Record<Component, number>> = {}
-    for (const j of jobs ?? []) c[j.component] = (c[j.component] ?? 0) + 1
-    return c
-  }, [jobs])
-  const record = guessRecord(jobs ?? [])
-  const open = (jobs ?? []).filter((j) => j.status === 'open').length
+  const all = useMemo(() => jobs ?? [], [jobs])
+  // Oldest first and never re-sorted, so a block does not move under your thumb.
+  const open = useMemo(() => all.filter((j) => j.status === 'open').sort((a, b) => a.createdAt.localeCompare(b.createdAt)), [all])
+  const finished = useMemo(() => all.filter((j) => j.status === 'completed'), [all])
+  const running = all.find(isRunning)
+  const now = useNow(running !== undefined)
 
-  const selected = route.view === 'job' || route.view === 'edit' ? jobs?.find((j) => j.id === route.id) : undefined
+  const selected = route.view === 'job' || route.view === 'edit' ? all.find((j) => j.id === route.id) : undefined
   const editing = route.view === 'new' || (route.view === 'edit' && selected !== undefined)
+
+  /** One change at a time: a double tap must not start two clocks. */
+  const working = useRef(false)
+  async function change(work: () => Promise<void>) {
+    if (working.current) return
+    working.current = true
+    try {
+      await work()
+    } catch {
+      setMessage('That was not saved. Check your connection and try again.')
+    } finally {
+      working.current = false
+    }
+  }
+
+  const actions: ClockActions = {
+    start: (job) => change(async () => {
+      for (const j of switchTo(all, job.id, new Date())) await store.save(j)
+    }),
+    pause: (job) => change(() => store.save(pauseWork(job, new Date()))),
+    complete: (job, when, workDone) => change(async () => {
+      const done = completeWork(job, when, workDone)
+      await store.save(done)
+      setMessage(`${jobTitle(job)} is in the log: ${formatDuration(workedMs(done, when.getTime()))}.`)
+      go('jobs')
+    }),
+  }
 
   /** Photos nothing points at any more. A failure here only wastes space. */
   const dropPhotos = (before: string[], after: string[]) =>
     Promise.allSettled(before.filter((p) => !after.includes(p)).map((p) => store.removePhoto(p)))
 
-  async function save(draft: Draft) {
-    const job = jobFromDraft(draft)
-    await store.save(job)
+  async function save(draft: Draft, startClock: boolean) {
+    const job = jobFromDraft(draft, selected)
+    const changes = startClock ? switchTo([...all.filter((j) => j.id !== job.id), job], job.id, new Date()) : [job]
+    for (const j of changes) await store.save(j)
     dropDraft(draft)
     void dropPhotos(selected?.photos ?? [], job.photos)
     setMessage('Saved.')
-    go(`job-${job.id}`)
+    go(selected ? `job-${job.id}` : 'jobs')
   }
 
   function cancel(draft: Draft) {
@@ -63,22 +89,17 @@ export function App({ store }: { store: JobStore }) {
     go(selected ? `job-${selected.id}` : 'jobs')
   }
 
-  async function remove(job: Job) {
-    try {
-      await store.remove(job.id)
-      void dropPhotos(job.photos, [])
-      setMessage('Deleted.')
-      go('jobs')
-    } catch {
-      setMessage('That job was not deleted. Check your connection and try again.')
-    }
-  }
+  const remove = (job: Job) => change(async () => {
+    await store.remove(job.id)
+    void dropPhotos(job.photos, [])
+    setMessage('Deleted.')
+    go(job.status === 'completed' ? 'log' : 'jobs')
+  })
 
   async function download(kind: 'csv' | 'json') {
-    if (!store.download || !jobs) return
-    const name = `fault-log-${localDate()}.${kind}`
+    if (!store.download) return
     try {
-      await store.download(name, kind === 'csv' ? toCsv(jobs) : toBackup(jobs))
+      await store.download(`work-log-${localDate()}.${kind}`, kind === 'csv' ? toCsv(all) : toBackup(all))
     } catch {
       setMessage('The file was not saved.')
     }
@@ -87,8 +108,7 @@ export function App({ store }: { store: JobStore }) {
   async function restore(file: File) {
     let done = 0
     try {
-      const incoming = jobsToImport(jobs ?? [], parseBackup(await file.text()))
-      for (const job of incoming) {
+      for (const job of jobsToImport(all, parseBackup(await file.text()))) {
         await store.save(job)
         done++
       }
@@ -98,80 +118,57 @@ export function App({ store }: { store: JobStore }) {
     }
   }
 
-  function form() {
-    const restored = loadDraft(route.view === 'edit' ? route.id : 'new')
-    const start = restored ?? (selected ? draftFromJob(selected) : newDraft(crypto.randomUUID()))
-    return { start, restored: restored !== null }
-  }
   const formKey = editing ? (route.view === 'edit' ? route.id : 'new') : ''
-  // Read once per opened form, not on every render.
-  // oxlint-disable-next-line react/exhaustive-deps
-  const formStart = useMemo(() => (formKey ? form() : null), [formKey])
+  const formStart = useMemo(() => {
+    if (!formKey) return null
+    const restored = loadDraft(formKey)
+    return {
+      start: restored ?? (selected ? draftFromJob(selected) : newDraft(crypto.randomUUID())),
+      restored: restored !== null,
+    }
+    // Read once per opened form, not on every render.
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [formKey])
 
+  const screen = `${route.view}-${selected?.id ?? ''}`
   useEffect(() => {
     scrollTo?.(0, 0)
-  }, [formKey, selected?.id])
+  }, [screen])
+
+  const tab = route.view === 'log' || selected?.status === 'completed' ? 'log' : 'jobs'
 
   return (
-    <div className={`app ${editing || selected ? 'has-detail' : ''}`}>
+    <div className={editing ? 'app editing' : 'app'}>
       <header className="top">
         <div className="wrap bar">
-          <div>
-            <h1><a href="#jobs">Hydraulic fault log</a></h1>
-            {jobs && jobs.length > 0 && (
-              <p>{jobs.length} {jobs.length === 1 ? 'job' : 'jobs'}, {open} open
-                {record.scored > 0 && `. First diagnosis right ${record.right} of ${record.scored}`}</p>
-            )}
-          </div>
-          {!editing && <a className="button dark" href="#new">New fault</a>}
-        </div>
-        <div className="wrap strip" role="group" aria-label="Filter by component">
-          {(Object.keys(COMPONENTS) as Component[]).map((c) => (
-            <button key={c} aria-pressed={filters.component === c} onClick={() => {
-              setFilters({ ...filters, component: filters.component === c ? '' : c })
-              if (!editing) go('jobs')
-            }}>
-              <Symbol of={c} /><span>{COMPONENTS[c]}</span><b>{counts[c] ?? 0}</b>
-            </button>
-          ))}
+          <h1>Work log</h1>
+          {jobs && <p>Today <b>{formatDuration(workedToday(all, now))}</b></p>}
         </div>
       </header>
 
       <main className="wrap">
-        <div role="status">{message && <p className="notice">{message} <button onClick={() => setMessage('')}>Close</button></p>}</div>
-        {failure && <p className="notice bad" role="alert">{failure}</p>}
-        {!jobs && !failure && <p className="empty">Opening your log…</p>}
-
-        {jobs && (
-          <div className="columns">
-            <div className="side">
-              {jobs.length === 0 ? (
-                <div className="empty">
-                  <h2>No faults logged yet</h2>
-                  <p>Start with the last one you fixed. Two minutes is enough: the machine, what it did, what you measured and what it turned out to be.</p>
-                  {!editing && <a className="button main" href="#new">Log your first fault</a>}
-                </div>
-              ) : (
-                <>
-                  <div className="find">
-                    <input id="search" type="search" aria-label="Search jobs" placeholder="Search machine, symptom, part…"
-                      value={filters.text} onChange={(e) => setFilters({ ...filters, text: e.target.value })} />
-                    <select id="show" aria-label="Show" value={filters.status}
-                      onChange={(e) => setFilters({ ...filters, status: e.target.value as Filters['status'] })}>
-                      <option value="">All jobs</option>
-                      <option value="open">Open</option>
-                      <option value="fixed">Fixed</option>
-                    </select>
-                  </div>
-                  {shown.length ? <JobList jobs={shown} selected={selected?.id} /> : (
-                    <p className="empty">No jobs match. <button onClick={() => setFilters(NO_FILTERS)}>Clear search and filters</button></p>
-                  )}
-                </>
-              )}
+        <div role="status">{message && <p className="notice">{message}</p>}</div>
+        {failure && <p className="notice error" role="alert">{failure}</p>}
+        {!jobs ? !failure && <p className="empty">Opening your log…</p>
+          : formStart && editing ? (
+            <JobForm key={formKey} {...formStart} isNew={!selected} store={store}
+              machines={unique(all.map((j) => j.machine))} clients={unique(all.map((j) => j.client))}
+              duplicate={(wo) => {
+                const other = sameWorkOrder(all, wo, formStart.start.id)
+                return other ? `This number is already used: ${other.client || other.machine}, ${other.status}.` : ''
+              }}
+              onSave={save} onCancel={cancel} />
+          ) : selected ? (
+            <JobDetail key={selected.id} job={selected} jobs={all} store={store} actions={actions}
+              onChange={(job) => store.save(job)} onDelete={() => remove(selected)} />
+          ) : route.view === 'open' ? <OpenJobs jobs={open} actions={actions} />
+          : route.view === 'log' ? (
+            <>
+              <Log jobs={finished} />
               <footer>
                 <p>{store.place}</p>
-                <div className="adds">
-                  {store.download && jobs.length > 0 && <>
+                <div className="actions">
+                  {store.download && all.length > 0 && <>
                     <button onClick={() => download('csv')}>Spreadsheet (CSV)</button>
                     <button onClick={() => download('json')}>Backup, without photos</button>
                   </>}
@@ -184,19 +181,17 @@ export function App({ store }: { store: JobStore }) {
                   </label>
                 </div>
               </footer>
-            </div>
-
-            <div className="pane">
-              {formStart && editing ? (
-                <JobForm key={formKey} {...formStart} isNew={!selected} machines={machines} store={store} onSave={save} onCancel={cancel} />
-              ) : selected ? (
-                <JobDetail key={selected.id} job={selected} jobs={jobs} store={store} onDelete={() => remove(selected)} />
-              ) : route.view !== 'list' ? <p className="empty">That job is not in the log. <a href="#jobs">Show all jobs</a></p>
-                : jobs.length > 0 && <p className="empty hint-pane">Pick a job to see the readings, cause and fix.</p>}
-            </div>
-          </div>
-        )}
+            </>
+          ) : <div className="empty"><p>That job is not here.</p><a className="button" href="#jobs">Show open jobs</a></div>}
       </main>
+
+      {!editing && (
+        <nav aria-label="Main">
+          <a href="#jobs" aria-current={tab === 'jobs' ? 'page' : undefined}>Open jobs{open.length > 0 && ` (${open.length})`}</a>
+          <a className="add" href="#new">New WO</a>
+          <a href="#log" aria-current={tab === 'log' ? 'page' : undefined}>Log</a>
+        </nav>
+      )}
     </div>
   )
 }

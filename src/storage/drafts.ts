@@ -1,4 +1,4 @@
-import type { Draft } from '../domain/draft'
+import { newDraft, type Draft } from '../domain/draft'
 
 /**
  * The unsaved form, so a closed tab or dead phone battery does not lose it.
@@ -21,7 +21,9 @@ export function loadDrafts(): Drafts {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null')
     if (typeof stored === 'object' && stored !== null)
-      return Object.fromEntries(Object.entries(stored).filter(([, d]) => looksLikeDraft(d)))
+      return Object.fromEntries(Object.entries(stored).filter(([, d]) => looksLikeDraft(d))
+        // Fills in fields that did not exist when the draft was kept.
+        .map(([slot, d]) => [slot, { ...newDraft(d.id), ...d }]))
   } catch { /* blocked or damaged storage: use memory */ }
   return memory
 }

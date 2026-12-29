@@ -1,6 +1,6 @@
-# Hydraulic fault log
+# Hydraulic work log
 
-A log for hydraulic repair jobs: the machine, symptoms, first diagnosis, readings, cause, fix, parts and photos. Search past jobs, see every job on the same machine, and track how often your first diagnosis was right.
+A phone-first work order tracker for a hydraulic mechanic. Each open job is a block with its work order number, client and clock. Start one and any other running clock pauses. Press Completed and the job moves to a searchable log with the hours worked. Diagnosis notes, readings and photos are there when a job needs them.
 
 ## Run it
 
@@ -25,7 +25,7 @@ On your own website the log does not sync between devices. That needs a login an
 
 ## How the code is organised
 
-- `src/domain/` holds the rules: units, validation, search, export. No screens in here, so it can be reused and tested alone.
+- `src/domain/` holds the rules: the work clock (`time.ts`), units, validation, search, export. No screens in here, so it can be reused and tested alone.
 - `src/storage/` holds one file per place data can live. Both follow the interface in `store.ts`, so adding a server later means adding one file.
 - `src/components/` and `src/App.tsx` hold the screens.
 

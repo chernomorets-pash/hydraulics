@@ -1,10 +1,14 @@
 import { useState } from 'react'
-import { COMPONENTS, GUESS_RESULTS, machineHistory, type Job } from '../domain/job'
+import { COMPONENTS, GUESS_RESULTS, jobTitle, KINDS, logDate, machineHistory, type Job } from '../domain/job'
+import { decimalHours, formatDuration, reopen, workedMs } from '../domain/time'
 import { formatConverted } from '../domain/units'
 import type { JobStore } from '../storage/store'
-import { JobList } from './JobList'
+import { useNow } from '../useNow'
+import { Clock, type ClockActions } from './Clock'
+import { LogList } from './LogList'
 import { Photo } from './Photo'
 import { Symbol } from './Symbol'
+import { TimeSheet } from './TimeSheet'
 
 function Part({ title, text }: { title: string; text: string }) {
   return text ? <section><h3>{title}</h3><p className="text">{text}</p></section> : null
@@ -14,28 +18,39 @@ interface Props {
   job: Job
   jobs: Job[]
   store: JobStore
+  actions: ClockActions
+  onChange: (job: Job) => Promise<void>
   onDelete: () => Promise<void>
 }
 
-export function JobDetail({ job, jobs, store, onDelete }: Props) {
+export function JobDetail({ job, jobs, store, actions, onChange, onDelete }: Props) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const history = machineHistory(jobs, job)
-  const facts = [job.date, COMPONENTS[job.component], job.serial, job.hours && `${job.hours} h`].filter(Boolean)
+  const done = job.status === 'completed'
+  const worked = workedMs(job, useNow(false))
+  const facts = [KINDS[job.kind], job.date && `received ${job.date}`, job.serial, job.hours && `${job.hours} h`].filter(Boolean)
 
   return (
     <article className="detail">
-      <a className="back" href="#jobs">All jobs</a>
+      <a className="back" href={done ? '#log' : '#jobs'}>{done ? 'Log' : 'Open jobs'}</a>
       <header>
-        <Symbol of={job.component} />
         <div>
-          <h2>{job.machine}</h2>
+          <h2>{jobTitle(job)}</h2>
+          <p className="client">{[job.client, job.woNumber && job.machine].filter(Boolean).join(' · ')}</p>
           <p className="meta">{facts.join(' · ')}</p>
         </div>
-        <span className={`status ${job.status}`}>{job.status === 'fixed' ? 'Fixed' : 'Open'}</span>
+        {job.component && <figure className="kind"><Symbol of={job.component} /><figcaption>{COMPONENTS[job.component]}</figcaption></figure>}
       </header>
 
-      <Part title="Symptoms" text={job.symptoms} />
+      {done
+        ? <p className="total"><b>{formatDuration(worked)}</b> <span>{decimalHours(worked)} hours, completed {logDate(job)}</span></p>
+        : <Clock job={job} actions={actions} />}
+
+      <Part title="Customer description" text={job.symptoms} />
+      <Part title="Work done" text={job.fix} />
+      <Part title="Parts" text={job.parts} />
+      <TimeSheet job={job} onChange={onChange} />
       {job.readings.length > 0 && (
         <section>
           <h3>Readings</h3>
@@ -54,20 +69,19 @@ export function JobDetail({ job, jobs, store, onDelete }: Props) {
         text={job.firstGuess}
       />
       <Part title="Cause" text={job.cause} />
-      <Part title="Fix" text={job.fix} />
-      <Part title="Parts used" text={job.parts} />
       <Part title="What I learned" text={job.lesson} />
       {job.photos.length > 0 && (
         <section>
           <h3>Photos</h3>
           <div className="photos">
-            {job.photos.map((id, i) => <Photo key={id} id={id} store={store} alt={`Photo ${i + 1} of ${job.machine}`} />)}
+            {job.photos.map((id, i) => <Photo key={id} id={id} store={store} alt={`Photo ${i + 1} of ${jobTitle(job)}`} />)}
           </div>
         </section>
       )}
 
       <div className="actions">
         <a className="button main" href={`#edit-${job.id}`}>Edit</a>
+        {done && <button onClick={() => onChange(reopen(job, new Date())).catch(() => {})}>Reopen</button>}
         {asking ? (
           <>
             <button className="danger" disabled={busy} onClick={async () => {
@@ -82,8 +96,8 @@ export function JobDetail({ job, jobs, store, onDelete }: Props) {
 
       {history.length > 0 && (
         <section>
-          <h3>Other jobs on this machine</h3>
-          <JobList jobs={history} />
+          <h3>Other jobs on this unit</h3>
+          <LogList jobs={history} />
         </section>
       )}
     </article>
