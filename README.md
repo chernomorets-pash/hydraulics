@@ -1,0 +1,34 @@
+# Hydraulic fault log
+
+A log for hydraulic repair jobs: the machine, symptoms, first diagnosis, readings, cause, fix, parts and photos. Search past jobs, see every job on the same machine, and track how often your first diagnosis was right.
+
+## Run it
+
+Needs Node.js 22 or newer.
+
+```sh
+npm install
+npm run dev      # opens a local copy that updates as you edit
+npm run check    # lint, tests and build; run before every commit
+```
+
+## Where data is kept
+
+The code never contains your jobs. Where they are saved depends on where the app runs:
+
+| Where | Storage | Build |
+|---|---|---|
+| Your own website | That one browser (IndexedDB) | `npm run build` creates `dist/` |
+| A Claude page | The page's own database | `npm run build:claude` creates one HTML file in `dist-claude/` |
+
+On your own website the log does not sync between devices. That needs a login and a server, which this version does not have. The backup file holds every job but not the photos.
+
+## How the code is organised
+
+- `src/domain/` holds the rules: units, validation, search, export. No screens in here, so it can be reused and tested alone.
+- `src/storage/` holds one file per place data can live. Both follow the interface in `store.ts`, so adding a server later means adding one file.
+- `src/components/` and `src/App.tsx` hold the screens.
+
+## Put it online
+
+Connect this repository to Cloudflare Pages or Netlify with build command `npm run build` and output folder `dist`.
