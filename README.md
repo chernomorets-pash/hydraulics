@@ -1,6 +1,8 @@
-# Hydraulic work log
+# Hydraulic hub
 
-A phone-first work order tracker for a hydraulic mechanic. Each open job is a block with its work order number, client and clock. Start one and any other running clock pauses. Press Completed and the job moves to a searchable log with the hours worked. Diagnosis notes, readings and photos are there when a job needs them.
+Tools for a hydraulic mechanic, phone first, reached from a side panel (`src/components/Panel.tsx`).
+
+**Work orders** is the first tool. Each open job is a block with its work order number, client and clock. Start one and any other running clock pauses. Press Completed and the job moves to a searchable log with the hours worked. Diagnosis notes, readings and photos are there when a job needs them.
 
 ## Run it
 

@@ -4,6 +4,7 @@ import { JobDetail } from './components/JobDetail'
 import { JobForm } from './components/JobForm'
 import { Log } from './components/Log'
 import { OpenJobs } from './components/OpenJobs'
+import { MenuButton, SidePanel } from './components/Panel'
 import { draftFromJob, jobFromDraft, newDraft, type Draft } from './domain/draft'
 import { jobTitle, localDate, sameWorkOrder, type Job } from './domain/job'
 import { completeWork, formatDuration, isRunning, pauseWork, switchTo, workedMs, workedToday } from './domain/time'
@@ -139,9 +140,11 @@ export function App({ store }: { store: JobStore }) {
 
   return (
     <div className={editing ? 'app editing' : 'app'}>
+      <SidePanel />
       <header className="top">
         <div className="wrap bar">
-          <h1>Work log</h1>
+          <MenuButton />
+          <h1>Work orders</h1>
           {jobs && <p>Today <b>{formatDuration(workedToday(all, now))}</b></p>}
         </div>
       </header>
