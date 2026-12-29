@@ -20,7 +20,7 @@ export function newDraft(id: string): Draft {
 }
 
 export function draftFromJob(job: Job): Draft {
-  const { updatedAt: _, ...rest } = job
+  const { updatedAt: _updatedAt, ...rest } = job
   return {
     ...rest,
     readings: job.readings.map((r, i) => ({ ...r, key: `saved-${i}`, value: String(r.value) })),
@@ -47,7 +47,7 @@ export function jobFromDraft(draft: Draft, now = new Date()): Job {
     machine: draft.machine.trim(),
     date: draft.date || localDate(now),
     guessResult: draft.firstGuess.trim() ? draft.guessResult : '',
-    readings: draft.readings.flatMap(({ key: _, ...r }) => {
+    readings: draft.readings.flatMap(({ key: _key, ...r }) => {
       const value = parseNumber(r.value)
       return value === null ? [] : [{ ...r, label: r.label.trim() || 'Reading', value }]
     }),
