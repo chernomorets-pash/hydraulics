@@ -1,4 +1,5 @@
-import { COMPONENTS, GUESS_RESULTS, newestFirst, parseJob, type Job } from './job'
+import { COMPONENTS, GUESS_RESULTS, KINDS, localDate, newestFirst, parseJob, type Job } from './job'
+import { decimalHours, workedMs } from './time'
 import { formatConverted } from './units'
 
 /** Quotes a cell, and stops a spreadsheet from running text that looks like a formula. */
@@ -7,14 +8,19 @@ function cell(text: string): string {
   return `"${safe.replaceAll('"', '""')}"`
 }
 
-const COLUMNS: [string, (j: Job) => string][] = [
-  ['Date', (j) => j.date],
-  ['Status', (j) => (j.status === 'fixed' ? 'Fixed' : 'Open')],
-  ['Machine', (j) => j.machine],
+const COLUMNS: [string, (j: Job, now: Date) => string][] = [
+  ['WO number', (j) => j.woNumber],
+  ['Client', (j) => j.client],
+  ['Status', (j) => (j.status === 'completed' ? 'Completed' : 'Open')],
+  ['Received', (j) => j.date],
+  ['Completed', (j) => (j.completedAt ? localDate(new Date(j.completedAt)) : '')],
+  ['Hours worked', (j, now) => decimalHours(workedMs(j, now.getTime()))],
+  ['Type', (j) => KINDS[j.kind]],
+  ['Unit', (j) => j.machine],
   ['Serial or unit no.', (j) => j.serial],
   ['Machine hours', (j) => j.hours],
-  ['Component', (j) => COMPONENTS[j.component]],
-  ['Symptoms', (j) => j.symptoms],
+  ['Component', (j) => (j.component ? COMPONENTS[j.component] : '')],
+  ['Customer description', (j) => j.symptoms],
   ['First diagnosis', (j) => j.firstGuess],
   ['First diagnosis was', (j) => (j.guessResult ? GUESS_RESULTS[j.guessResult] : '')],
   ['Readings', (j) => j.readings.map((r) => {
@@ -22,15 +28,15 @@ const COLUMNS: [string, (j: Job) => string][] = [
     return `${r.label}: ${r.value} ${r.unit}`.trim() + (other ? ` (${other})` : '')
   }).join('; ')],
   ['Cause', (j) => j.cause],
-  ['Fix', (j) => j.fix],
+  ['Work done', (j) => j.fix],
   ['Parts', (j) => j.parts],
   ['Lesson', (j) => j.lesson],
   ['Photos', (j) => String(j.photos.length)],
 ]
 
 /** The leading byte-order mark makes Excel read ° and accents correctly. */
-export function toCsv(jobs: Job[]): string {
-  const rows = [...jobs].sort(newestFirst).map((j) => COLUMNS.map(([, get]) => cell(get(j))))
+export function toCsv(jobs: Job[], now = new Date()): string {
+  const rows = [...jobs].sort(newestFirst).map((j) => COLUMNS.map(([, get]) => cell(get(j, now))))
   return '\uFEFF' + [COLUMNS.map(([h]) => cell(h)), ...rows].map((r) => r.join(',')).join('\r\n')
 }
 

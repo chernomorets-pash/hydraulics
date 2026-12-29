@@ -6,8 +6,8 @@ import { jobsToImport, parseBackup, toBackup, toCsv } from './transfer'
 import { convert, formatConverted, formatNumber, parseNumber } from './units'
 
 const job = (over: Partial<Job> = {}): Job => ({
-  ...jobFromDraft({ ...newDraft('j1'), machine: 'Excavator 12', symptoms: 'Slow boom' },
-    new Date('2026-05-01T12:00:00Z')),
+  ...jobFromDraft({ ...newDraft('j1'), woNumber: '1001', client: 'Acme', machine: 'Excavator 12', symptoms: 'Slow boom' },
+    undefined, new Date('2026-05-01T12:00:00Z')),
   ...over,
 })
 
@@ -40,13 +40,13 @@ describe('units', () => {
 })
 
 describe('drafts', () => {
-  it('needs a machine and symptoms, and real numbers', () => {
+  it('needs a work order number and client, and real numbers', () => {
     const d = newDraft('x')
     d.readings = [
       { key: 'a', label: '', quantity: 'pressure', value: 'high', unit: 'psi' },
       { key: 'b', label: '', quantity: 'pressure', value: '', unit: 'psi' },
     ]
-    expect(Object.keys(validate(d))).toEqual(['machine', 'symptoms', 'value-a'])
+    expect(Object.keys(validate(d))).toEqual(['woNumber', 'client', 'value-a'])
   })
   it('stamps the local date at save and drops blank readings', () => {
     const now = new Date(2026, 0, 5, 23, 30)
@@ -54,14 +54,14 @@ describe('drafts', () => {
       { key: 'a', label: '', quantity: 'pressure' as const, value: '2,100', unit: 'psi' },
       { key: 'b', label: 'Pump flow', quantity: 'flow' as const, value: '', unit: 'L/min' },
     ] }
-    const j = jobFromDraft(d, now)
+    const j = jobFromDraft(d, undefined, now)
     expect(j.date).toBe('2026-01-05')
     expect(localDate(now)).toBe('2026-01-05')
     expect(j.machine).toBe('M')
     expect(j.readings).toEqual([{ label: 'Reading', quantity: 'pressure', value: 2100, unit: 'psi' }])
   })
   it('keeps the creation time when edited', () => {
-    const edited = jobFromDraft(draftFromJob(job()), new Date('2026-06-01T00:00:00Z'))
+    const edited = jobFromDraft(draftFromJob(job()), job(), new Date('2026-06-01T00:00:00Z'))
     expect(edited.createdAt).toBe(job().createdAt)
     expect(edited.updatedAt).toBe('2026-06-01T00:00:00.000Z')
   })
@@ -72,7 +72,7 @@ describe('jobs', () => {
     expect(parseJob(null)).toBeNull()
     expect(parseJob({ id: '../x', machine: 'M' })).toBeNull()
     const j = parseJob({ id: 'a', machine: 'M', component: 'constructor', readings: [{ value: '5' }, { value: 5 }] })
-    expect(j?.component).toBe('other')
+    expect(j?.component).toBe('')
     expect(j?.readings).toHaveLength(1)
   })
   it('finds machine history regardless of case', () => {
@@ -83,10 +83,11 @@ describe('jobs', () => {
     expect(guessRecord([job({ guessResult: 'right' }), job({ guessResult: 'wrong' }), job()])).toEqual({ right: 1, scored: 2 })
   })
   it('searches all words in any order and applies filters', () => {
-    const jobs = [job({ cause: 'Worn piston shoes' }), job({ id: 'j2', component: 'valve', status: 'fixed' })]
+    const jobs = [job({ cause: 'Worn piston shoes' }), job({ id: 'j2', component: 'valve' })]
     const find = (text: string, component: '' | 'valve' = '') =>
-      filterJobs(jobs, { text, component, status: '' }).map((j) => j.id)
+      filterJobs(jobs, { text, component }).map((j) => j.id)
     expect(find('SHOES excavator')).toEqual(['j1'])
+    expect(find('acme 1001')).toHaveLength(2)
     expect(find('', 'valve')).toEqual(['j2'])
     expect(find('nothing')).toEqual([])
   })
