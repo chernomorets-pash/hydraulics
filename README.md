@@ -6,6 +6,8 @@ Tools for a hydraulic mechanic, phone first, reached from a side panel (`src/com
 
 **Test Bench Simulator** is the second: a 200 HP hydraulic test bench in 3D with a live schematic, for rehearsing pump, motor and PVG valve tests. Readings are simulated, never measured. The 3D view loads three.js from a CDN, so it needs a connection.
 
+**Statistics** holds bench test sheets for pumps and motors. Search them, choose one type, and see its usual flow, case flow and charge pressure with one test picked out in red. Only tests of the same unit at the same speed are drawn together. The rules are in `src/domain/report.ts`; sheets are saved to `testReports` (`tests` in the browser version), never in the code.
+
 ## Run it
 
 Needs Node.js 22 or newer.
@@ -25,7 +27,7 @@ The code never contains your jobs. Where they are saved depends on where the app
 | Your own website | That one browser (IndexedDB) | `npm run build` creates `dist/` |
 | A Claude page | The page's own database | `npm run build:claude` creates one HTML file in `dist-claude/` |
 
-On your own website the log does not sync between devices. That needs a login and a server, which this version does not have. The backup file holds every job but not the photos.
+On your own website the log does not sync between devices. That needs a login and a server, which this version does not have. The backup file holds every job and test but not the photos.
 
 ## How the code is organised
 

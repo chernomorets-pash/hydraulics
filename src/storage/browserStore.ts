@@ -1,4 +1,5 @@
 import { parseJob } from '../domain/job'
+import { parseReport } from '../domain/report'
 import type { JobStore } from './store'
 
 const promisify = <T>(r: IDBRequest<T>) =>
@@ -15,12 +16,17 @@ const finished = (tx: IDBTransaction) =>
   })
 
 async function open(name: string): Promise<IDBDatabase> {
-  const request = indexedDB.open(name, 1)
+  const request = indexedDB.open(name, 2)
   request.onupgradeneeded = () => {
-    request.result.createObjectStore('jobs', { keyPath: 'id' })
-    request.result.createObjectStore('photos')
+    const made = request.result.objectStoreNames
+    if (!made.contains('jobs')) request.result.createObjectStore('jobs', { keyPath: 'id' })
+    if (!made.contains('photos')) request.result.createObjectStore('photos')
+    if (!made.contains('tests')) request.result.createObjectStore('tests', { keyPath: 'id' })
   }
-  return promisify(request)
+  const db = await promisify(request)
+  // Lets a newer version of the app in another tab upgrade the database.
+  db.onversionchange = () => db.close()
+  return db
 }
 
 /** Keeps everything in this browser. Used when the app runs on ordinary web hosting. */
@@ -29,26 +35,31 @@ export async function createBrowserStore(name = 'hydraulics-fault-log'): Promise
   // Asks the browser not to clear the log when the disk is low; it may refuse.
   void navigator.storage?.persist?.().catch(() => false)
 
-  const listeners = new Set<() => void>()
-  const write = async (table: 'jobs' | 'photos', change: (s: IDBObjectStore) => void) => {
+  const listeners = { jobs: new Set<() => void>(), tests: new Set<() => void>() }
+  const write = async (table: 'jobs' | 'tests' | 'photos', change: (s: IDBObjectStore) => void) => {
     const tx = db.transaction(table, 'readwrite')
     change(tx.objectStore(table))
     await finished(tx)
-    if (table === 'jobs') listeners.forEach((l) => l())
+    if (table !== 'photos') listeners[table].forEach((l) => l())
   }
+  const watch = <T>(table: 'jobs' | 'tests', parse: (v: unknown) => T | null) =>
+    (next: (rows: T[]) => void, fail: (message: string) => void) => {
+      const load = () => {
+        promisify<unknown[]>(db.transaction(table).objectStore(table).getAll())
+          .then((rows) => listeners[table].has(load) && next(rows.map(parse).filter((r) => r !== null)))
+          .catch(() => fail('Your saved records could not be read from this browser.'))
+      }
+      listeners[table].add(load)
+      load()
+      return () => listeners[table].delete(load)
+    }
 
   return {
     place: 'Saved in this browser only. Download a backup now and then.',
-    subscribe(next, fail) {
-      const load = () => {
-        promisify(db.transaction('jobs').objectStore('jobs').getAll())
-          .then((rows) => listeners.has(load) && next(rows.map(parseJob).filter((j) => j !== null)))
-          .catch(() => fail('The saved jobs could not be read from this browser.'))
-      }
-      listeners.add(load)
-      load()
-      return () => listeners.delete(load)
-    },
+    subscribe: watch('jobs', parseJob),
+    subscribeTests: watch('tests', parseReport),
+    saveTest: (test) => write('tests', (s) => s.put(test)),
+    removeTest: (id) => write('tests', (s) => s.delete(id)),
     save: (job) => write('jobs', (s) => s.put(job)),
     remove: (id) => write('jobs', (s) => s.delete(id)),
     async savePhoto(photo) {

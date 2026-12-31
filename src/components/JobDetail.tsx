@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { COMPONENTS, GUESS_RESULTS, jobTitle, KINDS, logDate, machineHistory, type Job } from '../domain/job'
+import { newestTest, sameOrder, showDate, type TestReport } from '../domain/report'
 import { decimalHours, formatDuration, reopen, workedMs } from '../domain/time'
 import { formatConverted } from '../domain/units'
 import type { JobStore } from '../storage/store'
@@ -17,16 +18,18 @@ function Part({ title, text }: { title: string; text: string }) {
 interface Props {
   job: Job
   jobs: Job[]
+  tests: TestReport[]
   store: JobStore
   actions: ClockActions
   onChange: (job: Job) => Promise<void>
   onDelete: () => Promise<void>
 }
 
-export function JobDetail({ job, jobs, store, actions, onChange, onDelete }: Props) {
+export function JobDetail({ job, jobs, tests, store, actions, onChange, onDelete }: Props) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const history = machineHistory(jobs, job)
+  const sheets = tests.filter((t) => sameOrder(t.woNumber, job.woNumber)).sort(newestTest)
   const done = job.status === 'completed'
   const worked = workedMs(job, useNow(false))
   const facts = [KINDS[job.kind], job.date && `received ${job.date}`, job.serial, job.hours && `${job.hours} h`].filter(Boolean)
@@ -76,6 +79,13 @@ export function JobDetail({ job, jobs, store, actions, onChange, onDelete }: Pro
           <div className="photos">
             {job.photos.map((id, i) => <Photo key={id} id={id} store={store} alt={`Photo ${i + 1} of ${jobTitle(job)}`} />)}
           </div>
+        </section>
+      )}
+
+      {sheets.length > 0 && (
+        <section>
+          <h3>Bench tests</h3>
+          <ul className="links">{sheets.map((t) => <li key={t.id}><a href={`#test-${t.id}`}>{t.unit}, {showDate(t.date)}</a></li>)}</ul>
         </section>
       )}
 

@@ -1,4 +1,5 @@
 import { COMPONENTS, GUESS_RESULTS, KINDS, localDate, newestFirst, parseJob, type Job } from './job'
+import { at, caseShare, chargeOf, cutOff, flowKept, newestTest, parseReport, speed, TEST_KINDS, topStep, stepFlow, type TestReport } from './report'
 import { decimalHours, workedMs } from './time'
 import { formatConverted } from './units'
 
@@ -40,8 +41,43 @@ export function toCsv(jobs: Job[], now = new Date()): string {
   return '\uFEFF' + [COLUMNS.map(([h]) => cell(h)), ...rows].map((r) => r.join(',')).join('\r\n')
 }
 
-export function toBackup(jobs: Job[], now = new Date()): string {
-  return JSON.stringify({ app: 'hydraulics-fault-log', version: 1, exportedAt: now.toISOString(), jobs }, null, 2)
+const number = (n: number | null, digits = 1) => (n === null ? '' : String(Number(n.toFixed(digits))))
+const TEST_COLUMNS: [string, (r: TestReport) => string][] = [
+  ['Date', (r) => r.date],
+  ['Client', (r) => r.client],
+  ['WO number', (r) => r.woNumber],
+  ['Kind', (r) => TEST_KINDS[r.kind]],
+  ['Brand', (r) => r.brand],
+  ['Unit', (r) => r.unit],
+  ['Model', (r) => r.model],
+  ['Control', (r) => r.control],
+  ['Serial', (r) => r.serial],
+  ['Speed (rpm)', (r) => number(speed(r))],
+  ['Rated cc', (r) => r.ratedCc],
+  ['Tested cc', (r) => r.testCc],
+  ...[500, 1000, 2000, 3000].flatMap((psi): [string, (r: TestReport) => string][] => [
+    [`Flow at ${psi} psi (gpm)`, (r) => number(at(r, psi, 'flow'))],
+    [`Case flow at ${psi} psi (gpm)`, (r) => number(at(r, psi, 'caseFlow'))],
+  ]),
+  ['Highest load (psi)', (r) => number(topStep(r)?.psi ?? null)],
+  ['Flow at highest load (gpm)', (r) => number(topStep(r) ? stepFlow(topStep(r)!) : null)],
+  ['Flow kept (%)', (r) => number(flowKept(r))],
+  ['Case flow at 1000 psi (% of flow)', (r) => number(caseShare(r))],
+  ['Charge pressure (psi)', (r) => number(chargeOf(r))],
+  ['Charge or LS setting (psi)', (r) => number(r.setting)],
+  ['Cut-off (psi)', (r) => number(cutOff(r))],
+  ['Efficiency on sheet (%)', (r) => number(r.efficiency)],
+  ['Result', (r) => r.result],
+  ['Notes', (r) => r.notes],
+]
+
+export function testsToCsv(tests: TestReport[]): string {
+  const rows = [...tests].sort(newestTest).map((r) => TEST_COLUMNS.map(([, get]) => cell(get(r))))
+  return '\uFEFF' + [TEST_COLUMNS.map(([h]) => cell(h)), ...rows].map((r) => r.join(',')).join('\r\n')
+}
+
+export function toBackup(jobs: Job[], tests: TestReport[] = [], now = new Date()): string {
+  return JSON.stringify({ app: 'hydraulics-fault-log', version: 1, exportedAt: now.toISOString(), jobs, tests }, null, 2)
 }
 
 /** Throws an Error with a readable message when the file is not a backup. */
@@ -58,11 +94,17 @@ export function parseBackup(text: string): Job[] {
   return jobs.map(parseJob).filter((j) => j !== null)
 }
 
+/** The bench tests in a backup. Backups made before there were any have none. */
+export function parseBackupTests(text: string): TestReport[] {
+  const { tests } = JSON.parse(text) as { tests?: unknown }
+  return Array.isArray(tests) ? tests.map(parseReport).filter((t) => t !== null) : []
+}
+
 /**
- * Jobs to write after an import: new ones, and ones newer than what is stored.
+ * Jobs or tests to write after an import: new ones, and ones newer than what is stored.
  * Photos are not inside a backup, so a stored job keeps the photos it has.
  */
-export function jobsToImport(stored: Job[], incoming: Job[]): Job[] {
+export function jobsToImport<T extends { id: string; updatedAt: string; photos: string[] }>(stored: T[], incoming: T[]): T[] {
   const byId = new Map(stored.map((j) => [j.id, j]))
   return incoming.flatMap((job) => {
     const old = byId.get(job.id)

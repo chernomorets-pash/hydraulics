@@ -1,4 +1,5 @@
 import type { Job } from '../domain/job'
+import type { TestReport } from '../domain/report'
 
 /** Where jobs live. The app only ever talks to this interface. */
 export interface JobStore {
@@ -8,6 +9,10 @@ export interface JobStore {
   subscribe(next: (jobs: Job[]) => void, fail: (message: string) => void): () => void
   save(job: Job): Promise<void>
   remove(id: string): Promise<void>
+  /** Bench test sheets, kept apart from the jobs. */
+  subscribeTests(next: (tests: TestReport[]) => void, fail: (message: string) => void): () => void
+  saveTest(test: TestReport): Promise<void>
+  removeTest(id: string): Promise<void>
   savePhoto(photo: Blob): Promise<string>
   photoUrl(id: string): Promise<string>
   removePhoto(id: string): Promise<void>

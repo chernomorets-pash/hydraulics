@@ -4,12 +4,14 @@ import type { ClockActions } from './components/Clock'
 import { JobDetail } from './components/JobDetail'
 import { JobForm } from './components/JobForm'
 import { Log } from './components/Log'
+import { StatsScreen } from './components/StatsScreen'
 import { OpenJobs } from './components/OpenJobs'
 import { MenuButton, SidePanel } from './components/Panel'
 import { draftFromJob, jobFromDraft, newDraft, type Draft } from './domain/draft'
 import { jobTitle, localDate, sameWorkOrder, type Job } from './domain/job'
+import type { TestReport } from './domain/report'
 import { completeWork, formatDuration, isRunning, pauseWork, switchTo, workedMs, workedToday } from './domain/time'
-import { jobsToImport, parseBackup, toBackup, toCsv } from './domain/transfer'
+import { jobsToImport, parseBackup, parseBackupTests, toBackup, toCsv } from './domain/transfer'
 import { dropDraft, loadDraft } from './storage/drafts'
 import type { JobStore } from './storage/store'
 import { useNow } from './useNow'
@@ -20,6 +22,8 @@ const unique = (values: string[]) => [...new Set(values.filter(Boolean))].sort()
 export function App({ store }: { store: JobStore }) {
   const route = useRoute()
   const [jobs, setJobs] = useState<Job[] | null>(null)
+  const [tests, setTests] = useState<TestReport[] | null>(null)
+  const [testFailure, setTestFailure] = useState('')
   const [failure, setFailure] = useState('')
   const [message, setMessage] = useState('')
 
@@ -27,6 +31,11 @@ export function App({ store }: { store: JobStore }) {
     setJobs(next)
     setFailure('')
   }, setFailure), [store])
+
+  useEffect(() => store.subscribeTests((next) => {
+    setTests(next)
+    setTestFailure('')
+  }, setTestFailure), [store])
 
   useEffect(() => {
     if (!message) return
@@ -101,7 +110,7 @@ export function App({ store }: { store: JobStore }) {
   async function download(kind: 'csv' | 'json') {
     if (!store.download) return
     try {
-      await store.download(`work-log-${localDate()}.${kind}`, kind === 'csv' ? toCsv(all) : toBackup(all))
+      await store.download(`work-log-${localDate()}.${kind}`, kind === 'csv' ? toCsv(all) : toBackup(all, tests ?? []))
     } catch {
       setMessage('The file was not saved.')
     }
@@ -110,13 +119,18 @@ export function App({ store }: { store: JobStore }) {
   async function restore(file: File) {
     let done = 0
     try {
-      for (const job of jobsToImport(all, parseBackup(await file.text()))) {
+      const text = await file.text()
+      for (const job of jobsToImport(all, parseBackup(text))) {
         await store.save(job)
         done++
       }
-      setMessage(done ? `Added or updated ${done} ${done === 1 ? 'job' : 'jobs'}.` : 'Everything in that backup is already here.')
+      for (const test of jobsToImport(tests ?? [], parseBackupTests(text))) {
+        await store.saveTest(test)
+        done++
+      }
+      setMessage(done ? `Added or updated ${done} ${done === 1 ? 'record' : 'records'}.` : 'Everything in that backup is already here.')
     } catch (e) {
-      setMessage(done ? `Stopped after ${done} jobs. Try the same file again to finish.` : e instanceof Error ? e.message : 'The backup could not be read.')
+      setMessage(done ? `Stopped after ${done} records. Try the same file again to finish.` : e instanceof Error ? e.message : 'The backup could not be read.')
     }
   }
 
@@ -138,6 +152,10 @@ export function App({ store }: { store: JobStore }) {
   }, [screen])
 
   const tab = route.view === 'log' || selected?.status === 'completed' ? 'log' : 'jobs'
+
+  if (route.view === 'stats' || route.view === 'newtest' || route.view === 'test' || route.view === 'edittest') {
+    return <StatsScreen route={route} tests={tests} failure={testFailure} jobs={all} store={store} />
+  }
 
   if (route.view === 'bench') {
     return (
@@ -175,7 +193,7 @@ export function App({ store }: { store: JobStore }) {
               }}
               onSave={save} onCancel={cancel} />
           ) : selected ? (
-            <JobDetail key={selected.id} job={selected} jobs={all} store={store} actions={actions}
+            <JobDetail key={selected.id} job={selected} jobs={all} tests={tests ?? []} store={store} actions={actions}
               onChange={(job) => store.save(job)} onDelete={() => remove(selected)} />
           ) : route.view === 'open' ? <OpenJobs jobs={open} actions={actions} />
           : route.view === 'log' ? (

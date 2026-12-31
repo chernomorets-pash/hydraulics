@@ -154,10 +154,61 @@ summary { cursor: pointer; font-weight: 600; min-height: 52px; padding-block: 13
 .adds { display: flex; flex-wrap: wrap; gap: 8px; }
 .adds button { font-size: 15px; padding-inline: 10px; }
 
+/* Statistics */
+.stats main { padding-bottom: 40px; }
+.find { display: grid; gap: 10px; margin-top: 16px; }
+.compare { display: grid; gap: 14px; background: var(--panel); border-radius: 10px; padding: 16px; margin-top: 16px; }
+.compare > .row { flex-wrap: wrap; }
+.compare .readings div, .compare .strip button:not([aria-pressed='true']) { background: var(--bg); }
+.compare .strip { padding-block: 2px; }
+.compare .strip button { padding-inline: 14px; min-height: 44px; }
+.charts { display: grid; gap: 22px 18px; }
+.chart svg { display: block; touch-action: pan-y; }
+.chart .meta b { color: var(--ink); }
+.chart text { fill: var(--soft); font-size: 13px; font-variant-numeric: tabular-nums; }
+.chart line { stroke: var(--line); }
+.chart .cursor { stroke: var(--edge); stroke-dasharray: 3 4; }
+.chart polyline { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.chart .other { stroke: var(--edge); }
+.chart .other circle { fill: var(--edge); stroke: none; }
+.chart .mine, .swatch.mine { --mark: light-dark(#961b30, #e0637a); }
+.chart .mine { stroke: var(--mark); }
+.chart .mine polyline { stroke-width: 3; }
+.chart .mine circle { fill: var(--mark); stroke: var(--panel); stroke-width: 1.5; }
+.key { margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 15px; }
+.swatch { width: 22px; height: 3px; background: var(--mark, var(--edge)); }
+.swatch:not(.mine) { margin-left: 12px; }
+.tabletop { margin: 20px 0 8px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 16px; }
+th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+thead th { vertical-align: bottom; font-size: 14px; font-weight: 600; color: var(--soft); }
+thead button { border: 0; background: none; padding: 4px 0; display: block; text-align: left; font-size: 14px; min-height: 44px; }
+table small { display: block; font-weight: 400; font-size: 14px; color: var(--soft); }
+td small { display: inline; }
+td.number { font-variant-numeric: tabular-nums; }
+th.name { position: sticky; left: 0; background: var(--bg); padding-right: 14px; }
+tbody th a { font-weight: 600; display: inline-block; padding-block: 2px; }
+.testsheet { max-width: none; }
+.check { margin: 0; border: 2px solid var(--brand); display: grid; gap: 10px; }
+.facts { margin: 0; }
+.facts div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; padding-block: 8px; border-bottom: 1px solid var(--line); }
+.facts dt { color: var(--soft); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.papers { display: grid; gap: 12px; max-width: 900px; }
+.papers .photo { aspect-ratio: auto; min-height: 120px; }
+.entry { margin-block: 8px 10px; }
+.entry th, .entry td { padding: 3px 6px 3px 0; border: 0; }
+.entry td input { min-width: 84px; padding-inline: 8px; }
+.links a { display: inline-flex; align-items: center; min-height: 44px; }
+.stats .pick { min-height: 46px; padding-inline: 14px; }
+
 @media (min-width: 640px) {
   .blocks { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
   .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sticky button { flex: 0 1 auto; padding-inline: 18px; }
+  .find { grid-template-columns: 2fr 2fr; }
+  .find select:last-child:nth-child(3) { grid-column: 1 / -1; }
 }
 @media (min-width: 900px) {
   .app { padding-left: 104px; }
@@ -168,8 +219,12 @@ summary { cursor: pointer; font-weight: 600; min-height: 52px; padding-block: 13
   h1 { font-size: 36px; }
   .log a { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; }
   .log .line { grid-column: 1 / -1; }
+  .find { grid-template-columns: 2fr 1.4fr auto; }
+  .find select:last-child:nth-child(3) { grid-column: auto; }
+  .charts { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
   nav { inset: auto; left: calc(50% + 52px); translate: -50%; bottom: 20px; width: 460px; border-radius: 10px; overflow: hidden; }
   main { padding-bottom: 120px; }
   .editing main, main.bench { padding-bottom: 0; }
+  .stats:not(.editing) main { padding-bottom: 48px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
