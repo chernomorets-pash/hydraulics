@@ -4,6 +4,8 @@ Tools for a hydraulic mechanic, phone first, reached from a side panel (`src/com
 
 **Work orders** is the first tool. Each open job is a block with its work order number, client and clock. Start one and any other running clock pauses. Press Completed and the job moves to a searchable log with the hours worked. Diagnosis notes, readings and photos are there when a job needs them.
 
+**Test Bench Simulator** is the second: a 200 HP hydraulic test bench in 3D with a live schematic, for rehearsing pump, motor and PVG valve tests. Readings are simulated, never measured. The 3D view loads three.js from a CDN, so it needs a connection.
+
 ## Run it
 
 Needs Node.js 22 or newer.
@@ -30,6 +32,7 @@ On your own website the log does not sync between devices. That needs a login an
 - `src/domain/` holds the rules: the work clock (`time.ts`), units, validation, search, export. No screens in here, so it can be reused and tested alone.
 - `src/storage/` holds one file per place data can live. Both follow the interface in `store.ts`, so adding a server later means adding one file.
 - `src/components/` and `src/App.tsx` hold the screens.
+- `src/bench/` holds the simulator. `simulator/engine.js` is the physics, with no screens in it; `units.js` holds the pump and motor data; the rest draws. It is plain JavaScript in a shadow root, so its styles stay apart from the hub's. It saves to `benchUnits` and `benchTests`, never to `jobs`.
 
 ## Put it online
 

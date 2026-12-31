@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { BenchScreen } from './bench/BenchScreen'
 import type { ClockActions } from './components/Clock'
 import { JobDetail } from './components/JobDetail'
 import { JobForm } from './components/JobForm'
@@ -137,6 +138,18 @@ export function App({ store }: { store: JobStore }) {
   }, [screen])
 
   const tab = route.view === 'log' || selected?.status === 'completed' ? 'log' : 'jobs'
+
+  if (route.view === 'bench') {
+    return (
+      <div className="app">
+        <SidePanel />
+        <header className="top">
+          <div className="wide bar"><MenuButton /><h1>Test Bench Simulator</h1></div>
+        </header>
+        <BenchScreen jobs={open} />
+      </div>
+    )
+  }
 
   return (
     <div className={editing ? 'app editing' : 'app'}>

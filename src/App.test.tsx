@@ -64,6 +64,7 @@ it('lists the parts of the hub, and only links to what exists', async () => {
   render(<App store={store} />)
   const panel = screen.getByRole('complementary', { name: 'Hub' })
   expect(within(panel).getByRole('link', { name: 'Work orders' })).toHaveAttribute('href', '#jobs')
+  expect(within(panel).getByRole('link', { name: 'Test Bench Simulator' })).toHaveAttribute('href', '#bench')
   expect(within(panel).getByText('PVG builds')).toBeVisible()
   expect(within(panel).queryByRole('link', { name: /PVG/ })).toBeNull()
 })
