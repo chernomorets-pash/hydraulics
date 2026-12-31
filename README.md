@@ -32,7 +32,7 @@ On your own website the log does not sync between devices. That needs a login an
 - `src/domain/` holds the rules: the work clock (`time.ts`), units, validation, search, export. No screens in here, so it can be reused and tested alone.
 - `src/storage/` holds one file per place data can live. Both follow the interface in `store.ts`, so adding a server later means adding one file.
 - `src/components/` and `src/App.tsx` hold the screens.
-- `src/bench/` holds the simulator. `simulator/engine.js` is the physics, with no screens in it; `units.js` holds the pump and motor data; the rest draws. It is plain JavaScript in a shadow root, so its styles stay apart from the hub's. It saves to `benchUnits` and `benchTests`, never to `jobs`.
+- `src/bench/` holds the simulator. `simulator/engine.js` is the physics, with no screens in it; `units.js` holds the pump and motor data; the rest draws. `logo.js` is the PavDraulic badge. Circuit symbols follow ISO 1219-1 here and in `src/components/Symbol.tsx`. It is plain JavaScript in a shadow root, so its styles stay apart from the hub's. It saves to `benchUnits` and `benchTests`, never to `jobs`.
 
 ## Put it online
 

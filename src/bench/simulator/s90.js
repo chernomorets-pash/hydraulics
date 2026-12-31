@@ -40,7 +40,7 @@ export function buildS90(T, h) {
   const servo = new T.Group(); servo.position.set(0, .086, .188); g.add(servo); for (const x of [-1, 1]) cb(24, 22, M('#b9bec1', .3, .8), x * 34, 0, 0, 'x', servo); cb(9, 60, zinc, 0, 0, 0, 'x', servo);
   const cg = new T.Group(); cg.position.z = .262; barrel.add(cg); cb(23, 20, gold, 0, 0, 0, 'z', cg, 23, 9);      // charge pump, 14 cc
   const names = { A: 'A', B: 'B', S: 'S', C: 'L1', X: 'X1', Y: 'X2', M4: 'M4', M5: 'M5', G: 'M3', D: 'D', E: 'E' }, off = { G: [-.03, .035, -.012], X: [-.03, .02, 0], Y: [.03, .02, 0], C: [.03, .02, 0], D: [-.03, -.02, 0], E: [.004, -.034, 0] };
-  const tags = new T.Group(); g.add(tags); for (const k in names) { const c = document.createElement('canvas'); c.width = 128; c.height = 72; const q = c.getContext('2d'); q.fillStyle = '#ffc61a'; q.fillRect(0, 0, 128, 72); q.fillStyle = '#191919'; q.font = '700 54px Barlow,Arial'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(names[k], 64, 40); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; const s = new T.Sprite(new T.SpriteMaterial({ map: t, toneMapped: false })); s.scale.set(.032, .018, 1); const [, p, d] = P[k]; s.position.copy(p).add(off[k] ? V(...off[k]) : d.x ? V(-.004, 0, .062) : V(.012, .012, 0)); tags.add(s); }
+  const tags = new T.Group(); g.add(tags); for (const k in names) { const c = document.createElement('canvas'); c.width = 128; c.height = 72; const q = c.getContext('2d'); q.fillStyle = '#961b30'; q.fillRect(0, 0, 128, 72); q.fillStyle = '#fff'; q.font = '700 54px Barlow,Arial'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(names[k], 64, 40); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; const s = new T.Sprite(new T.SpriteMaterial({ map: t, toneMapped: false })); s.scale.set(.032, .018, 1); const [, p, d] = P[k]; s.position.copy(p).add(off[k] ? V(...off[k]) : d.x ? V(-.004, 0, .062) : V(.012, .012, 0)); tags.add(s); }
   // external charge filter between D and E
   const f = new T.Group(); g.add(f); f.position.set(-.25, .02, .36); cyl(.034, .03, black, 0, .05, 0, 'y', f); cyl(.04, .13, M('#e9ebea', .4), 0, -.03, 0, 'y', f); P.fi = [g, V(-.285, .07, .36), V(-1, 0, 0)]; P.fo = [g, V(-.215, .07, .36), V(1, 0, 0)];
   return { P, barrel, pist, swash, servo, tags, filter: f,
@@ -70,30 +70,29 @@ export const S90_LINES = [
   ['zP', '1960,350 1960,36 1744,36 1744,60', 'ch', 's90', b => [b.r.PT15, Math.abs(Q(b).mv || 0) > .02 ? 1 : 0]],
   ['zM5', '1744,108 1744,130 1712,130 1712,236', 'ch', 's90', b => [Q(b).M5 || 0, Q(b).mv > .02 ? 2 : Q(b).mv < -.02 ? -2 : 0]],
   ['zM4', '1784,108 1784,130 1816,130 1816,236', 'ch', 's90', b => [Q(b).M4 || 0, Q(b).mv < -.02 ? 2 : Q(b).mv > .02 ? -2 : 0]],
-  ['zX2', '1590,84 1660,84', 'ch', 's90', b => [b.r.PT7, 0]], ['zX1', '1935,84 1868,84', 'ch', 's90', b => [b.r.PT6, 0]],
-  ['zL', '1600,374 1560,374 1560,680', 'rt', 's90', b => [b.q.case > .02 ? 2 : 0, b.q.case]]
+  ['zX2', '1590,90 1640,90', 'ch pi', 's90', b => [b.r.PT7, 0]], ['zX1', '1935,90 1886,90', 'ch pi', 's90', b => [b.r.PT6, 0]],
+  ['zL', '1600,374 1560,374 1560,680', 'rt pi', 's90', b => [b.q.case > .02 ? 2 : 0, b.q.case]]
 ];
 export const S90_TAGS = [
   [1506, 24, 'X2, pilot 2', 'psi', b => b.r.PT7], [1975, 64, 'X1, pilot 1', 'psi', b => b.r.PT6], [1604, 160, 'M5 servo', 'psi', b => Q(b).M5], [1826, 160, 'M4 servo', 'psi', b => Q(b).M4],
   [2262, 120, 'M1, side A', 'psi', b => b.r.PT1], [2262, 536, 'M2, side B', 'psi', b => b.r.PT2], [1972, 290, 'M3 charge', 'psi', b => b.r.PT15], [1772, 392, 'Charge flow', 'gpm', b => b.q.charge || 0],
   [1912, 446, 'Over relief', 'gpm', b => Q(b).crv], [1506, 226, 'Swashplate', 'text', b => (Q(b).deg || 0).toFixed(1) + '°'], [1572, 560, 'Case out', 'gpm', b => b.q.case]
 ];
-export function s90Drawing({ W, relief, check, filt, lab, num, port, tank }) {
-  const chk = (y, a, id) => `<g id="${id}" transform="translate(2130,${y}) rotate(${a})"><circle r="17" fill="var(--sheet)"/><path d="M-3,-12 L10,0 L-3,12" fill="none" stroke="var(--ink)" stroke-width="2.5"/><circle class="ball" cx="-3" r="7" fill="var(--ink)"/></g>`;
+export function s90Drawing({ W, relief, check, filt, lab, num, port, tank, ink, head, shaft, vary, zig }) {
   const enc = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="enc"/>`;
   return `${enc(1536, 0, 800, 640)}${enc(2100, 206, 226, 118)}${enc(2100, 376, 226, 118)}${lab(2320, 224, 'Multi-function valve A', 'end')}${lab(2320, 488, 'Multi-function valve B', 'end')}
-  <path d="M1500,350H1596M1684,350H1734" stroke="var(--ink)" stroke-width="7"/><circle cx="1640" cy="350" r="44" ${W}/><path d="M1640,306l13,21h-26ZM1640,394l13,-21h-26Z" fill="var(--ink)"/><g id="zsw"><path d="M1592,350H1688m-12,-7 12,7 -12,7" fill="none" stroke="var(--ink)" stroke-width="3"/></g>
+  ${shaft(1500, 1596, 350, 11)}${shaft(1684, 1734, 350, 11)}<circle cx="1640" cy="350" r="44" ${W}/><path d="M1640,306l13,21h-26ZM1640,394l13,-21h-26Z" fill="var(--ink)"/>${vary(1640, 350, 40)}
   <circle cx="1760" cy="350" r="26" ${W}/><path d="M1786,350l-15,-9v18Z" fill="var(--ink)"/>${lab(1690, 398, '75 cc')}${lab(1768, 318, '14 cc')}
-  <g><rect x="1660" y="62" width="24" height="44" ${W}/><path d="M1660,92l12,-8 -12,-8Z" fill="var(--ink)"/><rect x="1844" y="62" width="24" height="44" ${W}/><path d="M1868,92l-12,-8 12,-8Z" fill="var(--ink)"/><clipPath id="zc"><rect x="1684" y="58" width="160" height="54"/></clipPath><g clip-path="url(#zc)"><g id="zsp"><rect x="1664" y="60" width="66" height="48" ${W}/><rect x="1730" y="60" width="66" height="48" ${W}/><rect x="1796" y="60" width="66" height="48" ${W}/><path d="M1682,64V104m-5,-8 5,8 5,-8M1712,104V64m-5,8 5,-8 5,8M1744,60v10m-6,0h12M1744,108v-14M1784,108V60M1744,94H1784M1810,64L1844,104m-10,-3 10,3 -2,-10M1844,64L1810,104m2,-10 -2,10 10,-3" fill="none" stroke="var(--ink)" stroke-width="2"/></g></g></g>${lab(1764, 20, 'HF control, 3 to 11 bar', 'middle')}
+  <g><rect x="1640" y="62" width="24" height="44" ${W}/><path d="M1640,102l12,-8 -12,-8Z" transform="translate(0,-4)" fill="var(--ink)"/><rect x="1862" y="62" width="24" height="44" ${W}/><path d="M1886,98l-12,-8 12,-8Z" fill="var(--ink)"/><g id="zsp"><rect x="1664" y="60" width="66" height="48" ${W}/><rect x="1730" y="60" width="66" height="48" ${W}/><rect x="1796" y="60" width="66" height="48" ${W}/>${ink('M1678,60L1718,108M1678,108L1718,60M1744,60v10m-6,0h12M1744,108v-14H1784M1784,108V60M1810,60V101M1850,108V67')}${head(1718, 108, 50)}${head(1718, 60, -50)}${head(1810, 108, 90)}${head(1850, 60, -90)}</g>${ink('M1660,54h206M1660,114h206', 1.5)}${ink(zig(1645, 72), 1.6)}${ink(zig(1867, 72), 1.6)}</g>${lab(1764, 20, 'HF control, 3 to 11 bar', 'middle')}
   <path d="M1784,60V48H1800" fill="none" stroke="var(--ink)" stroke-width="2"/>${tank(1812, 52)}
-  <rect x="1696" y="236" width="136" height="40" ${W}/><g id="zpi"><path d="M1744,238v36M1784,238v36" stroke="var(--ink)" stroke-width="9"/><path d="M1744,256H1784M1764,256V290" stroke="var(--ink)" stroke-width="4"/></g><path d="M1764,290L1672,326" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 5"/>${lab(1842, 262, 'Servo piston')}
-  ${filt(1870, 350, 1)}${lab(1870, 326, 'Filter, D to E', 'middle')}${relief(2030, 430)}${lab(2008, 420, 'Charge relief', 'end')}${tank(2030, 477)}
-  ${chk(265, -90, 'zka')}${chk(435, 90, 'zkb')}${relief(2210, 265)}${relief(2210, 435)}${relief(2290, 265)}${relief(2290, 435)}${lab(2210, 316, 'HPRV', 'middle')}${lab(2210, 396, 'HPRV', 'middle')}<text x="2290" y="316" class="lb" text-anchor="middle" id="zlA">Limiter</text><text x="2290" y="396" class="lb" text-anchor="middle" id="zlB">Limiter</text>
-  ${[[1590, 84], [1935, 84], [2360, 180], [2360, 520], [1760, 640], [1560, 640]].map(p => port(...p)).join('')}${lab(2372, 186, 'A')}${lab(2372, 526, 'B')}${lab(1772, 668, 'S, suction')}${lab(1550, 700, 'L1, case', 'start')}${lab(1575, 112, 'X2')}${lab(1935, 112, 'X1')}`;
+  <rect x="1696" y="236" width="136" height="40" ${W}/><g id="zpi"><path d="M1744,238v36M1784,238v36" stroke="var(--ink)" stroke-width="9"/><path d="M1744,256H1784M1764,256V290" stroke="var(--ink)" stroke-width="4"/></g><path d="M1764,290L1684,308" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 5"/>${lab(1842, 262, 'Servo piston')}
+  ${filt(1870, 350, 1)}${lab(1870, 326, 'Filter, D to E', 'middle')}${relief(2030, 430)}${lab(1998, 420, 'Charge relief', 'end')}${tank(2030, 477)}
+  ${check(2130, 265, -90, 'zka', 1.3)}${check(2130, 435, 90, 'zkb', 1.3)}${relief(2210, 265)}${relief(2210, 435, 0, 1)}${relief(2290, 265)}${relief(2290, 435, 0, 1)}${lab(2210, 316, 'HPRV', 'middle')}${lab(2210, 396, 'HPRV', 'middle')}<text x="2290" y="316" class="lb" text-anchor="middle" id="zlA">Limiter</text><text x="2290" y="396" class="lb" text-anchor="middle" id="zlB">Limiter</text>
+  ${[[1590, 90], [1935, 90], [2360, 180], [2360, 520], [1760, 640], [1560, 640]].map(p => port(...p)).join('')}${lab(2372, 186, 'A')}${lab(2372, 526, 'B')}${lab(1772, 668, 'S, suction')}${lab(1550, 700, 'L1, case', 'start')}${lab(1580, 116, 'X2')}${lab(1926, 116, 'X1')}`;
 }
-export function s90Update(b, $) {
+export function s90Update(b, $, shade) {
   const q = Q(b), f = n => (+n || 0).toFixed(1);
-  $('zsw').setAttribute('transform', `rotate(${f(-50 * (q.deg || 0) / 17)},1640,350)`); $('zpi').setAttribute('transform', `translate(${f(-14 * (q.deg || 0) / 17)},0)`); $('zsp').setAttribute('transform', `translate(${f(Math.max(-1, Math.min(1, (q.mv || 0) * 4)) * 54)},0)`);
-  $('zka').querySelector('.ball').setAttribute('cx', b.stroke < 0 && q.make > .1 ? -11 : -1); $('zkb').querySelector('.ball').setAttribute('cx', b.stroke >= 0 && q.make > .1 ? -11 : -1);
+  $('zpi').setAttribute('transform', `translate(${f(-14 * (q.deg || 0) / 17)},0)`); shade($('zsp'), -(q.mv || 0)); // X1 is on the right, so it brings in the right hand box
+  $('zka').querySelector('.ball').setAttribute('cx', b.stroke < 0 && q.make > .1 ? 9 : 4.8); $('zkb').querySelector('.ball').setAttribute('cx', b.stroke >= 0 && q.make > .1 ? 9 : 4.8);
   for (const [i, on] of [['zlA', q.pl && b.stroke > 0], ['zlB', q.pl && b.stroke < 0]]) { const e = $(i), t = on ? 'Limiting' : 'Limiter'; if (e.textContent !== t) { e.textContent = t; e.style.fill = on ? 'var(--hp)' : ''; } }
 }

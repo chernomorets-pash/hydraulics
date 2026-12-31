@@ -1,4 +1,4 @@
-// Flodraulic 200 HP test bench simulation. No DOM in here: import it into any app.
+// 200 HP test bench simulation. No DOM in here: import it into any app.
 //   const b = new Bench(unit); b.c.power = true; b.step(0.05); b.r.PT1
 // Units inside: psi, US gpm, rpm, lb-ft, HP, deg F, cc/rev.
 // b.r uses the bench's own wire labels (PT1..PT15, FM1..FM6, TT), so live sensor

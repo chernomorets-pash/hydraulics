@@ -7,9 +7,11 @@ const icon = (shape: React.ReactNode) => <svg className="symbol" viewBox="0 0 48
 /** The parts of the hub. Give a planned one an `href` when it is built. */
 const FEATURES: { name: string; icon: React.ReactNode; href?: string }[] = [
   { name: 'Work orders', icon: icon(<><circle cx="24" cy="24" r="17" /><path d="M24 13v11l8 6" /></>), href: '#jobs' },
-  { name: 'Test Bench Simulator', icon: icon(<><circle cx="24" cy="24" r="17" /><path d="M24 24l8-9M12 30h3M33 30h3M13 19l3 1M24 11v3" /><circle className="solid" cx="24" cy="24" r="3" /></>), href: '#bench' },
+  // An electric motor, a coupling and a pump, to ISO 1219-1.
+  { name: 'Test Bench Simulator', icon: icon(<><circle cx="12" cy="24" r="9.5" /><circle cx="37" cy="24" r="9.5" /><path d="M8 28.5v-9l4 5 4-5v9M21.5 24h6M23 20v8M26 20v8M37 5v9.5M37 33.5V43" strokeWidth="1.9" /><path className="solid" d="M37 14.5l4.5 7h-9z" /></>), href: '#bench' },
   { name: 'PVG builds', icon: <Symbol of="valve" /> },
-  { name: 'Statistics', icon: icon(<path d="M6 41h36M12 41V27h6v14M22 41V17h6v24M32 41V8h6v33" />) },
+  // A pressure gauge, to ISO 1219-1.
+  { name: 'Statistics', icon: icon(<><circle cx="24" cy="20" r="15" /><path d="M24 35v11M31 27L18 14" /><path className="solid" d="M15 11l8 3-5 5z" /></>) },
 ]
 
 function Features({ onPick }: { onPick?: () => void }) {

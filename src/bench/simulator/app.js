@@ -5,6 +5,7 @@ import { build, update, VIEWS, ITEMS, key } from './schematic.js';
 
 import markup from './simulator.html?raw';
 import css from './simulator.css?raw';
+import { LOGO } from './logo.js';
 
 // The hub's database also holds work orders, so the bench keeps to names of its own.
 const COL = { units: 'benchUnits', tests: 'benchTests' };
@@ -15,7 +16,7 @@ const COL = { units: 'benchUnits', tests: 'benchTests' };
  */
 export function createSimulator(host, { claude, workOrders = () => [], carried } = {}) {
   const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML = `<style>${css}</style>${markup}`;
+  root.innerHTML = `<style>${css}</style>${markup.replace('%LOGO%', LOGO)}`;
 
   const $ = i => root.getElementById(i), esc = s => String(s ?? '').replace(/[&<>"']/g, m => '&#' + m.charCodeAt(0) + ';'), copy = o => JSON.parse(JSON.stringify(o));
   // ---- units of measure: everything inside the engine is imperial

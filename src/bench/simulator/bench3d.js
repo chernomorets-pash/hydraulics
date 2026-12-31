@@ -5,6 +5,7 @@ const D = 0.75, W = 1.5, LEN = 2.75, TOP = 2.05, DESK = 0.92, AX = -0.5, AY = 1.
 const mx = px => (px - 520) * .00095, my = py => DESK + (1300 - py) * .00095;           // photo pixels of the control panel
 const vx = px => 1.75 + (px - 600) * .00085, vy = py => DESK + (1480 - py) * .00085;    // photo pixels of the valve panel
 
+import { drawLogo } from './logo.js';
 import { buildS90 } from './s90.js';
 export const CAMS = {
   Bench: [[.55, 1.25, .5], [.75, .5, 1.5], 4.7, 2.7], Unit: [[AX - .05, 1.02, D + .55], [1.25, .5, .95], 1.05, .85], 'Pump panel': [[-.75, 1.6, D], [.12, .08, 1], 1.6, 1.0],
@@ -46,6 +47,7 @@ export function init(host, ctx) {
   box(LEN, TOP - DESK, .04, steel, LEN / 2, (TOP + DESK) / 2, -.02); box(.04, TOP - .3, D, steel, -.02, (TOP + .3) / 2, D / 2);
   box(W, TOP - .3, .04, steel, -W / 2, (TOP + .3) / 2, D - .02); box(.05, TOP + .02, .05, white, -W - .025, TOP / 2, D - .02); box(W, .05, .8, white, -W / 2, TOP - .025, D - .42);
   box(2.1, .86, .85, white, 1.15, TOP + .43, -.5); engrave(.5, .16, [['AW32', .25, .06, .075], ['hydraulic oil', .25, .125, .035]], 1.95, TOP + .7, -.072, 0, 900, '#1d4f8c');
+  plane(.94, .2, tex(1128, 240, g => drawLogo(g, 8, 8, 224, '#2a2d2f')), 1.06, TOP + .56, -.072);
   [[.2, .3], [.26, .12]].forEach(([x, y]) => { box(.035, .3, .02, black, x, TOP + y + .2, -.065); box(.014, .22, .004, M('#d8b84a', .3), x, TOP + y + .2, -.053); });
   cyl(.045, .16, M('#b5483a', .5), 1.7, TOP + .94, -.5); cyl(.045, .16, M('#b5483a', .5), 1.85, TOP + .94, -.5);
   // lamp
@@ -132,7 +134,7 @@ export function init(host, ctx) {
   const shaft = new T.Group(); shaft.position.set(AX, AY, D + .2); sc.add(shaft); cyl(.06, .16, yellow, 0, 0, -.02, 'z', shaft, .06, 8); cyl(.034, .13, zinc, 0, 0, .05, 'z', shaft); for (let i = 0; i < 10; i++) { const a = i * .628; box(.006, .008, .08, black, .034 * Math.cos(a), .034 * Math.sin(a), .07, shaft).rotation.z = a; }
   const sl = new T.Group(); sc.add(sl); rods.forEach(([x, y]) => cyl(.026, .62, chrome, AX + x, AY + y, -.28, 'z', sl));
   { const s = new T.Shape(); s.moveTo(-.41, -.42); s.lineTo(.41, -.42); s.lineTo(.41, .42); s.lineTo(-.41, .42); s.closePath(); const h = new T.Path(); h.absarc(0, 0, .2, 0, 7, false); s.holes.push(h); const p = add(new T.ExtrudeGeometry(s, { depth: .03, bevelEnabled: true, bevelSize: .003, bevelThickness: .003, curveSegments: 40 }), dark, AX, AY, 0, sl); bolts(rods.map(([x, y]) => [AX + x * 1.08, AY + y * 1.08]), .018, .04, sl);
-    const d = new T.Shape(); d.absarc(0, 0, .215, 0, 7, false); const h2 = new T.Path(); h2.absarc(0, 0, .0635, 0, 7, false); d.holes.push(h2); add(new T.ExtrudeGeometry(d, { depth: .013, bevelEnabled: false, curveSegments: 48 }), M('#2a2729', .4, .6), AX, AY, .034, sl); engrave(.2, .05, [['SAE C', .1, .025, .03]], AX, AY + .16, .0485, 0, 1200, '#9b9b9b', sl); bolts([[-.17, .1], [.17, .1], [-.17, -.1], [.17, -.1]].map(([x, y]) => [AX + x, AY + y]), .013, .052, sl); }
+    const d = new T.Shape(); d.absarc(0, 0, .215, 0, 7, false); const h2 = new T.Path(); h2.absarc(0, 0, .0635, 0, 7, false); d.holes.push(h2); add(new T.ExtrudeGeometry(d, { depth: .013, bevelEnabled: false, curveSegments: 48 }), M('#2a2729', .4, .6), AX, AY, .034, sl); engrave(.2, .05, [['SAE C', .1, .025, .03]], AX, AY + .16, .0485, 0, 1200, '#9b9b9b', sl); engrave(.44, .05, [['PAVDRAULIC', .22, .027, .036]], AX, AY + .262, .0345, 0, 1200, '#b4b4b4', sl); bolts([[-.17, .1], [.17, .1], [-.17, -.1], [.17, -.1]].map(([x, y]) => [AX + x, AY + y]), .013, .052, sl); }
   const cover = new T.Group(); sc.add(cover); { const m = new T.MeshPhysicalMaterial({ color: lc('#dff0ff'), transparent: true, opacity: .1, roughness: .05, side: 2, depthWrite: false }); const q = box(1.02, .03, 1.2, m, AX, .42, .66, cover); q.castShadow = false; for (const x of [-.51, .51]) box(.012, .85, 1.2, m, AX + x, 0, .66, cover).castShadow = false; box(1.02, .85, .012, m, AX, 0, 1.26, cover).castShadow = false; for (const x of [-.51, .51]) box(.02, .02, 1.2, yellow, AX + x, .43, .66, cover); }
 
   // ---- unit on test, with a see-through housing
